@@ -154,7 +154,7 @@ OpenOCD 使用 `interface/cmsis-dap.cfg` 与 `transport select swd`；目标固�
 
 | 软件 | 用途 | 下载 |
 |---|---|---|
-| **U3LogicAnalyzer** | 上位机软件：采集、波形、协议解码（Windows / Linux） | <https://github.com/WeActStudio/WeActStudio.U3LogicAnalyzer/releases> |
+| **U3LogicAnalyzer** | 上位机软件：采集、波形、协议解码（Windows / Linux / macOS），随包提供命令行工具与 MCP 服务 | <https://github.com/WeActStudio/WeActStudio.U3LogicAnalyzer/releases> |
 | **CH32H417_LogicAnalyzer_Upgrade** | 固件升级工具，提供图形界面与命令行 | <https://github.com/WeActStudio/CH32H417_LogicAnalyzer_Upgrade/releases> |
 | **WeActStudio.DAPFlasher** | CMSIS-DAP 调试器烧录工具 | <https://github.com/WeActStudio/WeActStudio.DAPFlasher/releases> |
 
@@ -162,8 +162,10 @@ OpenOCD 使用 `interface/cmsis-dap.cfg` 与 `transport select swd`；目标固�
 
 | 文档 | 内容 |
 |---|---|
-| [U3LogicAnalyzer 使用说明](Doc/usage.zh_CN.md) | 完整使用手册 |
+| [U3LogicAnalyzer 使用说明](Doc/usage.zh_CN.md) | 完整使用手册：连接设备、采集、解码、导出、Agent 配置 |
+| [U3LogicAnalyzer 使用说明（PDF）](Doc/U3LogicAnalyzer-UsageGuide.zh_CN.pdf) | 同一份手册的 PDF，随安装包发行 |
 | [U3LogicAnalyzer Usage](Doc/usage.md) | 英文版 |
+| [U3LogicAnalyzer Usage (PDF)](Doc/U3LogicAnalyzer-UsageGuide.pdf) | 英文版 PDF，随安装包发行 |
 | [3D 模型（STEP）](Hardware/WeAct-LogicAnalyzerV2_v10%203D.step) | 结构模型，可用 CAD 软件打开 |
 
 ## 目录
@@ -173,13 +175,14 @@ OpenOCD 使用 `interface/cmsis-dap.cfg` 与 `transport select swd`；目标固�
 ├── Slot2_Example/  # 槽 2 示例工程（SDK）
 ├── Hardware/       # 3D 模型（STEP）
 ├── Images/         # 产品图
-└── Doc/            # 使用说明
+└── Doc/            # 使用说明（Markdown + PDF）
 ```
 
 ## 注意
 
 - 采样点数 = 采样率 × 时长，16 通道每点 2 字节（8 通道 1 字节），数据全部驻留在电脑内存中。软件按 18 GB 数据量换算上限：200 MHz / 16 通道为 45 s，8 通道为 90 s，4 MHz 可达 37 分钟。可用内存不足时，上位机会提前停止采集。
 - 同一 USB 控制器下的其他设备频繁插拔、打开关闭可能打断采集，可降低至 8 通道 200 MHz 或 16 通道 100 MHz。
+- 16 通道 200 MHz 的码率为 400 MB/s。Windows 与 Linux 已实测可连续采集；Apple Silicon 的 Mac 实测约 375 MB/s，该配置会在开始后约 40 ms 中断，需改用 8 通道或 187.5 MHz。
 - 输入电平必须与实际接入的信号一致；设置错误会使阈值落在错误位置，正常的高电平被判为低电平。
 
 ```

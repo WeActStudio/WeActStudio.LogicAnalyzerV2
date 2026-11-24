@@ -10,17 +10,17 @@ This guide covers the everyday use of U3LogicAnalyzer: connecting a device, capt
 
 | Area | Contents |
 |---|---|
-| Tool bar | Open / Save / device selector / device options / capture length / sample rate / capture mode / start / zoom to fit / measure / decoder / decoding result / export |
+| Tool bar | Open / Save (its drop-down carries the export formats) / device selector / device options / capture length / sample rate / capture mode / start / zoom to fit / measure / decoder / decoding result / help |
 | Waveform view | One row per channel, channel labels on the left, time axis on top |
 | Protocol decoder panel | Search box, decoder tree and the description of the selected decoder |
 | Tab bar (bottom) | One tab per session: one device or one file |
-| Status bar | Device name and connection id, e.g. `ch375/5-2` |
+| Status bar | Device name and connection id, e.g. `ch375/5-3` |
 
 The interface follows the system language. To select one manually: Help → Settings → "User interface language"; the choice applies immediately.
 
 ## Connecting a device
 
-The application scans for devices as soon as one is plugged in, and the device selector shows the model and port, e.g. `WeAct Studio Logic Analyzer V2 ch375/5-2`.
+The application scans for devices as soon as one is plugged in, and the device selector shows the model and port, e.g. `WeAct Studio Logic Analyzer V2 ch375/5-3`.
 
 - **One device**: it is the only entry in the list; start capturing directly.
 - **Several devices**: the list holds one row per port. Each row offers "open in a new session", so every device can capture into a session of its own at the same time.
@@ -28,9 +28,13 @@ The application scans for devices as soon as one is plugged in, and the device s
 
 On Windows the CH375DLL driver is the default. To use WinUSB instead, uninstall the device in Device Manager with "Delete the driver software for this device" checked, then replug: firmware 0.2 (`sw=0x02` in the `0xAC` reply) binds WinUSB automatically. Older firmware and FX2-based analyzers still need a WinUSB rebind with Zadig.
 
+On Linux, a device that `lsusb` lists but the application does not is a permission problem: run `sudo ./install_udev_rules.sh` and reconnect it.
+
+macOS needs no driver and recognises the device as soon as it is plugged in. The package is a dmg: open it, drag the application into "Applications", then eject the disk image (⌘E). The application is not notarised, so the first launch has to be done by right-clicking the icon in Finder and choosing "Open".
+
 ## Device options
 
-The device options button (gear icon) on the tool bar opens the device options panel:
+The device options button on the tool bar opens the device options panel:
 
 ![Device options](images/en/device-options.png)
 
@@ -41,8 +45,8 @@ The device options button (gear icon) on the tool bar opens the device options p
 | Pre-trigger | Share of the capture window reserved for the time before the trigger (0–100%); see Capturing |
 | Channel count | 2 / 4 / 8 / 16 channels. **With 8 channels** each sample takes one byte, so the same memory holds twice as many samples |
 | Channel boxes | Channels that take part in the capture (affects display and decoding only; the data is still packed by channel count) |
-| Use the board key to start/stop capture | When selected, short-press KEY to start and stop capture; a two-second press still switches firmware slots. Requires firmware 0.2 and U3LogicAnalyzer 0.2.0.0 or newer |
-| Indicator brightness | Dim / Default / Bright / Brighter / Maximum, with Default selected initially. Requires firmware 0.2 and U3LogicAnalyzer 0.2.0.0 or newer |
+| Indicator brightness | Five steps (Dim / Default / Bright / Brighter / Maximum). Remembered per device and restored when it is reconnected. V2 boards with firmware 0.2 and later only; older ones show no such row |
+| Board key start/stop | Ticks the key on the board as a start/stop button: one short press starts a capture, another ends it; a two-second hold still switches slots. Remembered per device and restored when it is reconnected or the program is started again. **The change takes effect when this panel is closed**. V2 boards with firmware 0.2 and later only; older ones show no such row |
 
 A wrong input level places the threshold incorrectly: set too high, genuine highs read as low; set too low, noise reads as high.
 
@@ -53,6 +57,8 @@ A wrong input level places the threshold incorrectly: set too high, genuine high
 - **Sample rate**: 25 steps from 4 MHz to 200 MHz on a USB 3.0 link; the table follows the link and the channel count (4–20 MHz at 16 channels and 4–40 MHz at 8 channels on USB 2.0).
   ![Sample rate](images/en/sample-rate.png)
 - **Capture length**: from 10 ms. The software uses an 18 GB data figure to define the length ceiling (samples = rate × time, 2 bytes per sample at 16 channels): about 45 s at 200 MHz / 16 channels, 90 s at 8 channels (the actual length is limited by free PC memory).
+
+> 16 channels at 200 MHz produce 400 MB/s. Both Windows and Linux have been measured to capture continuously at that rate. On a Mac with Apple Silicon (M-series chip) this link carries 375 MB/s reliably: 16 channels at 187.5 MHz capture continuously, while 200 MHz stops about 40 ms after the start. On such a Mac, use 8 channels for 200 MHz or lower the rate to 187.5 MHz.
 
 Rules of thumb:
 
@@ -92,18 +98,37 @@ The decoder button (or `D`) opens the panel on the right:
 
 A session can stack several decoders, for example SPI flash commands and data on one bus. There are 132 decoders; the full list is in the `decoders` folder of the installation directory (e.g. `C:\Program Files\WeAct Studio\U3LogicAnalyzer\decoders`).
 
-Decoded results can be exported: the Export button writes several text formats, and "Export to a New Session" copies the waveform and its decoders into a new tab, which leaves the original capture unchanged.
+Decoded results can be exported: the drop-down on the Save button writes several text formats, and "Export to a New Session" copies the waveform and its decoders into a new tab, which leaves the original capture unchanged.
 
 ## Saving and exporting
 
 - **Save / Save As**: a sigrok session file (`.sr`, a zip container) holding channel data and the sample rate. An 8-channel capture stays 8 channels wide and is not read back as 16.
 - **Save Selected Range As**: only the samples in the current view.
 - **Save Session Setup**: the configuration only (device options, decoders, view), without data.
-- **Open**: from the menu, or on the command line:
+- **Open**: from the menu, or on the command line.
+
+## Launcher options
+
+These belong to the graphical program, `U3LogicAnalyzer`. The command line tool
+`u3logicanalyzer-cli` has its own set, listed under agent setup below; options that share a
+letter do not mean the same thing.
+
+| Option | Meaning |
+|---|---|
+| `U3LogicAnalyzer file.sr` | Open a session file |
+| `-i, --input-file <file>` | The same, naming the input explicitly |
+| `-I, --input-format <format>` | Format of the input file, such as `srzip` or `vcd` |
+| `-s, --settings <file>` | Load a saved session setup (layout, device options, decoders) |
+| `-d, --driver <driver>` | Only use that driver; the values are the ones `--scan` reports, see agent setup below |
+| `-D, --dont-scan` | Do not scan for devices at startup |
+| `-c, --clean` | Start without restoring the session and settings of the last run |
+| `-l, --loglevel <0-5>` | Log level, 5 is the most verbose |
+| `-g, --debug` | Show the debug console window (Windows only) |
+| `-h, -?, --help` / `-V, --version` | Help / version |
 
 ```bash
-./U3LogicAnalyzer capture.sr        # Windows: U3LogicAnalyzer.exe capture.sr
-./U3LogicAnalyzer -i capture.sr
+./U3LogicAnalyzer capture.sr            # Windows: U3LogicAnalyzer.exe capture.sr
+./U3LogicAnalyzer -d fx2lafw -l 5       # only enumerate fx2 boards, with verbose logging
 ```
 
 Opening a file builds the session from the channels it actually holds: only those channels get a row, and the channel dialog lists those alone.
@@ -124,127 +149,225 @@ Help menu → **FW Update**.
 - The update runs over the device IAP. The tab cannot be closed while it runs, so an interrupted write still has a tab from which to retry.
 - Progress is shown on the page; the device reconnects and is read again when the update finishes.
 - Do not unplug the device during the write. A failed update can be retried while the device is still in IAP mode.
+- A board that is already sitting in update mode (it shows up as a HID device in the operating system and no analyzer is available in the application) can still be written from the same menu item: the application finds boards in that state and writes them directly, without having to get the board back to normal operation first.
 
-## Agent configuration
+## Agent setup
 
-The installer ships two command-line components, installed only when selected; both reside in the installation directory. The default is `C:\Program Files\WeAct Studio\U3LogicAnalyzer` and can be changed during setup; `<INSTALL_DIR>` below stands for the actual path.
+The installer carries two command line components. Both are part of the product and are installed
+with it, in the installation directory (default
+`C:\Program Files\WeAct Studio\U3LogicAnalyzer`):
 
-| Component | Purpose |
+| Component | Program | Purpose |
+|---|---|---|
+| Command line tool | `u3logicanalyzer-cli` | Scan devices, capture, export and decode protocols without the GUI |
+| MCP server | `u3logicanalyzer-mcp-server` | Exposes the same operations as tools for MCP-capable AI clients |
+
+Both use the drivers, decoders and firmware in the installation directory, so no environment
+variable is normally needed.
+
+### Prompts built into the application (recommended)
+
+**No configuration needed.** **Help → Agent Prompts** holds five prompts, one per task. Copy one
+and paste it into the AI client: the text itself names the installation directory of the platform
+it runs on, along with the usual options and the points that go wrong.
+
+![Agent prompts](images/en/agent-prompts.png)
+
+1. Choose **Help → Agent Prompts** in the application.
+2. Pick the prompt for the task and press Copy.
+3. Paste it into the AI client and send it.
+4. Approve the command when the client asks. Most clients ask once before running an external
+   program.
+
+| Prompt | Used for | The client needs |
+|---|---|---|
+| Find the command line tool | Getting connected the first time: version and device list | Run commands |
+| Scan the devices | Seeing which boards are attached, with driver and connection string | Run commands |
+| Capture a waveform and show it | Taking a capture and opening it for a check | Run commands, read files |
+| Decode the waveform and tabulate it | Decoding a protocol and presenting it as a table | Run commands, read files |
+| Connect it over MCP (optional) | Exposing the analyzer to an MCP client | Editing the client configuration |
+
+The first four need only the ability to run a local command and do not involve MCP. The fifth
+turns the analyzer into MCP tools that the client calls by name, and is optional.
+
+The sample rate, sample count and decoder options in the prompts are examples; change them before
+pasting if the task needs other values. They are ordinary options of the command line tool, so the
+prompt still runs.
+
+> **The sections that follow are manual setup.** Read them only when you assemble the commands
+> yourself, look up every option, or connect over MCP.
+
+### Installation and working directory
+
+The installation directory differs per platform:
+
+| Platform | Directory |
 |---|---|
-| `sigrok-cli.exe` | The sigrok command-line front end, which performs device scanning, capture and protocol decoding |
-| `sigrok-mcp-server.exe` | Wraps the common operations as tools for an agent and calls `sigrok-cli` internally |
+| Windows | `C:\Program Files\WeAct Studio\U3LogicAnalyzer\` |
+| Linux (deb / tar.gz) | `/opt/U3LogicAnalyzer/` |
+| macOS | `/Applications/U3LogicAnalyzer.app/Contents/MacOS/` |
 
-> **MCP is not required.** Scanning, capture and decoding each take a single `sigrok-cli` command; `sigrok-mcp-server` only wraps those operations as tools for clients that support MCP. With sigrok-cli alone selected during installation, the command-line usage below still applies.
+Create a working directory for captured data; files written without an output path land there.
+Put it in the user profile — for example `C:\Users\<user>\AppData\Local\U3LogicAnalyzer\workdir`
+on Windows and `~/U3LogicAnalyzer-workdir` on Linux and macOS — and create it beforehand. Do not
+use a folder inside the installation directory: `Program Files` and `/opt` are read-only for
+regular users.
 
-### Calling sigrok-cli directly
+On macOS the application also has to be launched once from the interface (right-click the icon
+in Applications and choose Open). It is signed ad hoc and not notarised, so calling it directly
+from a script can be blocked by the platform's origin check.
 
-An agent only needs the ability to run commands; no further configuration is involved, and the same commands can be run by hand in a terminal.
+**The MCP server is optional.** Every step can be done with a single command line tool
+invocation; configuring MCP only saves the AI client from assembling those commands itself.
 
-Calling `sigrok-cli` by name requires the installation directory on PATH. To add it, open System Properties → Advanced → Environment Variables, edit the user variable `Path`, and add the actual installation directory (default `C:\Program Files\WeAct Studio\U3LogicAnalyzer`).
+### Calling the command line tool directly
 
-PATH can be left alone and the full path used instead. It contains spaces, so PowerShell needs the call operator `&` together with quotes:
+An agent only needs to be able to run commands. When the installation directory is not on
+`PATH`, call the program by its full path; the path contains spaces, so PowerShell needs the
+call operator `&`:
 
 ```powershell
-& "C:\Program Files\WeAct Studio\U3LogicAnalyzer\sigrok-cli.exe" --scan
+& "C:\Program Files\WeAct Studio\U3LogicAnalyzer\u3logicanalyzer-cli.exe" --scan
 ```
-
-The commands below follow the same pattern: replace the leading `sigrok-cli` with that full-path form, using the actual installation directory.
 
 ```bash
-sigrok-cli --scan
-sigrok-cli -d wch-ch32h417 -c samplerate=4m --samples 2000 -o capture.sr
-sigrok-cli -i capture.sr -P uart:rx=D0:baudrate=115200 -A uart=rx-data
+u3logicanalyzer-cli --scan
+u3logicanalyzer-cli -d wch-ch32h417 -c samplerate=4m --samples 2000 -o capture.sr
+u3logicanalyzer-cli -i capture.sr -P uart:rx=D0:baudrate=115200 -A uart=rx-data
 ```
 
-| Option | Description |
+Describe the task and let the agent assemble the command:
+
+- "List the logic analyzers that are connected."
+- "Capture 2000 samples at 4 MHz and save them to `test.sr`."
+- "Decode `test.sr` as UART, RX on D0, 115200 baud."
+
+### Options of the command line tool
+
+| Option | Meaning |
 |---|---|
-| `--scan` | Lists the devices and returns a driver identifier with a connection string, e.g. `wch-ch32h417:conn=ch375/4-2` (CH375DLL) or `wch-ch32h417-libusb:conn=usb/2-2.3` (libusb); the port follows the USB port, so the scan has to be repeated after the device is moved |
-| `-d` | Selects the driver; take the identifier from `--scan`: `wch-ch32h417` for the CH375DLL backend and `wch-ch32h417-libusb` for the libusb one, while a mismatch reports `No devices found.` With several devices of the same model connected, the full connection string addresses one of them |
-| `-c` | Sets the sample rate, which must be one of the rates supported by the driver (25 steps from 4 MHz to 200 MHz, listed by `--show`); any other value reports `Failed to set device option 'samplerate': invalid argument.` |
-| `--samples`, `--time` | The former sets the number of samples, the latter a capture duration in milliseconds |
-| `-o` | Writes a sigrok session file (`.sr`, a zip container) in the same format as the Save command of the application, which can be opened directly |
-| `-P`, `-A` | The former selects the decoders and their options, the latter the annotations to display |
+| `--scan` | List devices together with the driver identifier and connection string, e.g. `wch-ch32h417:conn=ch375/4-2`. A WeAct CH32H417 reports `wch-ch32h417` (CH375DLL) or `wch-ch32h417-libusb`, an fx2lafw board reports `fx2lafw` |
+| `-d` | Driver identifier, as returned by `--scan`. With several boards attached, pass the full connection string to pick one |
+| `-c` | Device options, colon separated, e.g. `samplerate=4m:voltage_threshold=1.2-1.2`. `voltage_threshold` is a range and has to be written `low-high`; a single value is rejected |
+| `--samples` / `--time` | Capture length in samples / in milliseconds. `--time` takes neither a negative value nor one that overflows the integer range |
+| `--frames` | Number of frames to capture. It has to be used together with `--samples` or `--time`, which say how long a frame is; on its own the first frame never ends |
+| `-o` | Output file. Without `-O` the extension picks the format: `.sr` for a session file (opened directly by the application), `.vcd`, `.csv`, `.bin`, `.txt`, `.hex`, `.json`, `.la8`, `.ols`, `.wav`. An extension none of those match is written as `.sr` |
+| `-O` / `-I` | Output / input format, taking precedence over the extension. Do not pass `-I` for a `.sr` session file: the application loads it directly, while `-I` reads it as a plain input format |
+| `-T` | Transform module, e.g. `invert`. It applies to a capture only and is refused together with `-i` |
+| `-l` | Log level 0-5; a value outside that range is an error |
+| `-P` / `-A` | Protocol decoder with its options / annotations to show. Annotations go to standard output, not into the file named by `-o` |
 
-The scan also lists a `demo` device, the built-in demonstration driver of sigrok that corresponds to no hardware.
+### Configuring the MCP server
 
-Hand the commands above to the agent, provided the client is allowed to execute commands. The command does not have to be written out in full; describing the task is enough:
-
-- "List the connected logic analyzers."
-- "Capture 1 s at 50 MHz and save it to `D:\cap\uart.sr`."
-- "Decode `uart.sr` as UART with RX on D0 at 115200 baud, and paste the result."
-
-The agent turns the third request into a command such as `sigrok-cli -i uart.sr -P uart:rx=D0:baudrate=115200 -A uart=rx-data`; the channels and options of a decoder can be looked up with `--show`, or the agent can check them itself. This route is not bound by `SIGROK_TIMEOUT_SECONDS`; the limit is whatever the client allows a command to run, and a failure has to be diagnosed from the stderr text.
-
-### Calling through the MCP server
-
-The server wraps the operations above as tools, and clients register it in the same shape: an executable, its arguments and its environment, with `command` pointing at `sigrok-mcp-server.exe` and `env` giving the location of `sigrok-cli`. Replace `<INSTALL_DIR>` with the actual path, and note that backslashes in JSON are written as `\\`:
+Add an entry to the client MCP configuration file, with `command` pointing at
+`u3logicanalyzer-mcp-server`. The server looks for the command line tool in its own directory,
+so the installation directory does not have to be on `PATH`:
 
 ```json
 {
   "mcpServers": {
-    "sigrok": {
-      "command": "<INSTALL_DIR>\\sigrok-mcp-server.exe",
+    "u3logicanalyzer": {
+      "command": "C:\\Program Files\\WeAct Studio\\U3LogicAnalyzer\\u3logicanalyzer-mcp-server.exe",
       "args": [],
       "env": {
-        "SIGROK_CLI_PATH": "<INSTALL_DIR>\\sigrok-cli.exe",
-        "SIGROK_TIMEOUT_SECONDS": "600",
-        "SIGROK_WORKING_DIR": "<INSTALL_DIR>\\workdir"
+        "U3LOGICANALYZER_TIMEOUT_SECONDS": "600",
+        "U3LOGICANALYZER_WORKING_DIR": "C:\\Users\\<user>\\AppData\\Local\\U3LogicAnalyzer\\workdir"
       }
     }
   }
 }
 ```
 
-| Field | Description |
+The example above uses the default Windows installation directory. The defaults are:
+
+| Platform | Installation directory |
 |---|---|
-| `command` | Full path of `sigrok-mcp-server.exe` |
-| `args` | Startup arguments; empty here |
-| `SIGROK_CLI_PATH` | Full path of `sigrok-cli.exe`. The server calls sigrok through it, so the installation directory does not have to be added to PATH |
-| `SIGROK_TIMEOUT_SECONDS` | Timeout of a single operation in seconds; increase it for long captures |
-| `SIGROK_WORKING_DIR` | Working directory for temporary files such as captured data; it must be created in advance (the `workdir` folder of the installation directory in the example) |
+| Windows | `C:\Program Files\WeAct Studio\U3LogicAnalyzer\` |
+| macOS | `/Applications/U3LogicAnalyzer.app/Contents/MacOS/` |
+| Linux (deb / tar.gz) | `/opt/U3LogicAnalyzer/` |
+| Linux (AppImage) | `usr/bin/` inside the mount point; run `--appimage-extract` first |
 
-> When `SIGROK_CLI_PATH` is not set, the server falls back to looking up `sigrok-cli` through PATH; if neither resolves, the tools return
-> `sigrok-cli execution failed: exec: "sigrok-cli": executable file not found in %PATH%`.
+The directory named by `U3LOGICANALYZER_WORKING_DIR` has to be created beforehand and be
+writable by the current user. The example points at the user profile; the installation
+directory is read-only for regular users under `Program Files` and `/opt`.
 
-- The `mcpServers` object together with the `command`, `args` and `env` keys is the common MCP convention; a few clients name the top-level key differently (VS Code uses `servers`), and additional keys such as `disabled` follow the documentation of the client.
-- The configuration file location depends on the client: WorkBuddy uses `%USERPROFILE%\.workbuddy\mcp.json` and requires the server to be trusted under Connectors → Custom connectors; Claude Desktop uses `%APPDATA%\Claude\claude_desktop_config.json`; Cursor uses `%USERPROFILE%\.cursor\mcp.json`; other clients follow their own documentation. Create the file if it does not exist, merge the entry into `mcpServers` if it does, and restart the client afterwards.
+Configuration file locations:
 
-Once the configuration is in place, describe the task in the conversation; the tool names do not have to be remembered. The following order is a reasonable start:
+| Client | Path |
+|---|---|
+| WorkBuddy | `%USERPROFILE%\.workbuddy\mcp.json` (`~/.workbuddy/mcp.json` on macOS and Linux) |
+| Claude Desktop | `%APPDATA%\Claude\claude_desktop_config.json` |
+| Cursor | `%USERPROFILE%\.cursor\mcp.json` |
 
-1. **Check the device**: ask to list the connected logic analyzers. The result should include the model and port, e.g. `CH32H417 WeAct Studio Logic Analyzer V2 with 16 channels: D0 … D15`.
-2. **Capture a short run**: ask for 2000 samples at 4 MHz, saved as `test.sr`. At 4 MHz that is 0.5 ms of data and only serves to prove the link; the file lands in `SIGROK_WORKING_DIR` by default, and a successful capture returns its name, e.g. `{"file":"test.sr"}`.
-3. **Capture and decode for real**: ask for 1 s at 50 MHz saved to `D:\cap\uart.sr`, or for `uart.sr` to be decoded as UART with RX on D0 at 115200 baud. The decoded result is returned as text.
+Create the file when it does not exist; otherwise merge the entry into `mcpServers` instead of
+overwriting the other servers. Backslashes in Windows paths are written as `\\`. On macOS and
+Linux only `command` changes, to the executable of that platform.
 
-Two points to keep in mind:
+The server does not start on its own after saving: restart the client, open the connectors page,
+enter "Custom connectors" from the top right corner, find `u3logicanalyzer` and click "Trust".
 
-- Give the sample rate as one of the supported steps (4 MHz, 8 MHz, 20 MHz and so on); a rate outside that list, 1 MHz for instance, fails, so the agent may have to look up the steps of the driver first.
-- The resulting `.sr` file can be dragged into the application window for viewing.
+Configuration fields:
 
-The tools that `sigrok-mcp-server` exposes to the agent are listed below; they exist only once MCP is configured. The "Command-line equivalent" column shows what each tool actually runs, which helps when comparing it with the commands above or locating the step that failed.
+| Field | Meaning |
+|---|---|
+| `command` | Full path of `u3logicanalyzer-mcp-server` |
+| `U3LOGICANALYZER_TIMEOUT_SECONDS` | Timeout of one call in seconds, 30 by default. Captures measured in seconds need a larger value, 600 is a sensible one |
+| `U3LOGICANALYZER_WORKING_DIR` | Directory captures are written to when no output file is given; inherited from the client when omitted. It has to exist and be writable by the current user; do not point it at the installation directory, which is read-only for regular users under `Program Files` and `/opt`. Environment variables are not expanded inside the JSON, so give an absolute path |
+| `U3LOGICANALYZER_CLI_PATH` | Location of the command line tool, by default its own directory; set it only to point elsewhere |
 
-| Tool | Command-line equivalent | Purpose |
-|---|---|---|
-| `scan_devices` | `--scan` | Scans the devices and returns the driver identifier and connection string |
-| `list_supported_hardware`, `show_driver_details` | `-L`, `--show` | Lists the drivers, or shows the options and sample rates of one driver |
-| `capture_data` | `-d`, `-c`, `--samples`/`--time`, `-o` | Captures data to a file |
-| `decode_protocol` | `-i`, `-P`, `-A` | Decodes a captured file |
-| `list_supported_decoders`, `show_decoder_details` | `-L`, `--show` | Lists the decoders, or shows the channels and options of one |
-| `list_input_formats`, `list_output_formats` | `-L` | Lists the supported data formats |
-| `check_firmware_status`, `show_version` | `-V` | Checks that the firmware files are in place, and reports the component versions |
-| `get_device_profile`, `serial_query` | — | Intended for serial and SCPI devices; rarely needed with the analyzer |
+The interface and the tool list are documented in [doc/mcp-server.md](https://github.com/WeActStudio/WeActStudio.U3LogicAnalyzer/blob/WeActStudio/doc/mcp-server.md) in the software repository.
+
+Once the configuration is active, verify it in this order:
+
+1. "List the logic analyzers that are connected" — the answer names the model and port, e.g. `CH32H417 WeAct Studio Logic Analyzer V2`.
+2. "Capture 2000 samples at 4 MHz and save them to `test.sr`" — 2000 samples at 4 MHz span 0.5 ms, enough to prove the link.
+3. "Capture 1 s at 50 MHz into `D:\cap\uart.sr`", or "Decode `uart.sr` as UART, RX on D0, 115200 baud".
+
+The MCP server covers device scanning, driver and decoder queries, capture, decoding, file
+format queries and firmware checks. `capture_and_decode` merges capture and decode into one
+call; `set_device_options` sends options without capturing, to confirm the device accepts them.
+The full tool list is in [doc/mcp-server.md](https://github.com/WeActStudio/WeActStudio.U3LogicAnalyzer/blob/WeActStudio/doc/mcp-server.md).
 
 ## Troubleshooting
 
 **The device is not in the device list**
+
 - Windows: make sure no other program holds the device; switching to WinUSB requires uninstalling the device in Device Manager with "Delete the driver software for this device" checked. Older firmware and FX2-based devices also need a WinUSB rebind with Zadig.
-- Linux: `lsusb` lists the device but the application does not. This is a permission problem: run `sudo ./install_udev_rules.sh` and reconnect the device.
+- Linux: `lsusb` lists the device but the application does not. This is a permission problem: run `sudo ./install_udev_rules.sh` and reconnect the device. Inside a virtual machine, a device missing from `lsusb` altogether is usually not passed through: connect it to the virtual machine again, and restart the virtual machine if it still does not appear.
+- macOS: no driver is needed. First check that the cable carries data and not only power. Look for `Logic Analyzer V2` under "System Information → Hardware → USB": on the USB 3.1 bus it is fine, while on the USB 2.0 bus the cable or adapter carries USB 2 only and the sample rate ceiling drops accordingly. A board that is in update mode does not appear under that name; write normal firmware to it with Help → FW Update.
 
 **The capture stops at once with 0 samples**
+
 - The sample rate exceeds what the link supports, or the sample count is too large. Lower the rate or shorten the duration and try again.
+- On a Mac with Apple Silicon (M-series chip), 16 channels at 200 MHz need 400 MB/s, which is above the ceiling of that platform, and the capture fails the same way. Use 8 channels, or lower the rate to 187.5 MHz.
 - The device may still be held by a previous program: unplug and reconnect it.
 
-**The interface is in English**
-- The language was set manually. Go to Help → Settings → "User interface language" and select the required language.
+**The MCP server does not show up in the client**
+
+- Check the configuration file name and path (`mcp.json`, no leading dot) and the JSON syntax; a stray or missing comma breaks parsing.
+- Restart the client after saving, then trust the entry under Connectors → Custom connectors.
+
+**An agent call fails**
+
+- `u3logicanalyzer-cli could not be started` means the command line tool is not next to the MCP server; put them in the same directory or point `U3LOGICANALYZER_CLI_PATH` at it.
+- A timeout needs a larger `U3LOGICANALYZER_TIMEOUT_SECONDS`; the 30 second default is too short for captures measured in seconds.
+
+**A capture fails with invalid argument**
+
+- The sample rate is not one the device supports. List them with `u3logicanalyzer-cli --show` or `show_driver_details`.
+
+**The interface is in Chinese**
+
+- The language was set to Chinese manually. Go to Help → Settings → "User interface language" and select English. On macOS the application name in the menu bar and in the Dock follows the system language and is independent of that setting.
+
+**macOS refuses to open the application because the developer cannot be verified**
+
+- The application is not notarised, so this is expected. Right-click the icon in Finder and choose "Open", or use "Open Anyway" under "System Settings → Privacy & Security". The confirmation is needed once.
+
+**On macOS the disk image window does not close after the application has been dragged into "Applications"**
+
+- The system performs no further action once the copy finishes. Eject the image manually, with the eject button next to the disk image in the Finder sidebar or with ⌘E.
 
 **A low-memory notice appears at startup**
+
 - The application checks free memory at startup and asks for confirmation below 4 GB. Close some programs or confirm to continue.

@@ -155,7 +155,7 @@ Then select **CMSIS-DAP Debugger** and Port **SW** in the project options.
 
 | Software | Purpose | Download |
 |---|---|---|
-| **U3LogicAnalyzer** | PC software: capture, waveform, decoding (Windows / Linux) | <https://github.com/WeActStudio/WeActStudio.U3LogicAnalyzer/releases> |
+| **U3LogicAnalyzer** | PC software: capture, waveform, decoding (Windows / Linux / macOS); ships a command line tool and an MCP server | <https://github.com/WeActStudio/WeActStudio.U3LogicAnalyzer/releases> |
 | **CH32H417_LogicAnalyzer_Upgrade** | Firmware upgrade tool, with a GUI and a CLI | <https://github.com/WeActStudio/CH32H417_LogicAnalyzer_Upgrade/releases> |
 | **WeActStudio.DAPFlasher** | Flashing tool for CMSIS-DAP debuggers | <https://github.com/WeActStudio/WeActStudio.DAPFlasher/releases> |
 
@@ -163,8 +163,10 @@ Then select **CMSIS-DAP Debugger** and Port **SW** in the project options.
 
 | Document | Contents |
 |---|---|
-| [U3LogicAnalyzer usage](Doc/usage.md) | Full user guide |
+| [U3LogicAnalyzer usage](Doc/usage.md) | Full user guide: device, capture, decoding, export, agent setup |
+| [U3LogicAnalyzer usage (PDF)](Doc/U3LogicAnalyzer-UsageGuide.pdf) | The same guide as PDF, shipped with the installer |
 | [使用说明](Doc/usage.zh_CN.md) | Chinese version |
+| [使用说明（PDF）](Doc/U3LogicAnalyzer-UsageGuide.zh_CN.pdf) | Chinese PDF, shipped with the installer |
 | [3D model (STEP)](Hardware/WeAct-LogicAnalyzerV2_v10%203D.step) | Mechanical model, open with a CAD tool |
 
 ## Layout
@@ -174,13 +176,14 @@ Then select **CMSIS-DAP Debugger** and Port **SW** in the project options.
 ├── Slot2_Example/  # slot 2 example app (SDK)
 ├── Hardware/       # 3D model (STEP)
 ├── Images/         # product images
-└── Doc/            # usage guide
+└── Doc/            # user guide (Markdown + PDF)
 ```
 
 ## Notes
 
 - Samples = rate × duration, with 2 bytes per sample at 16 channels and 1 byte at 8 channels; all data is held in PC memory. The software applies an 18 GB data ceiling: 45 s at 200 MHz / 16 channels, 90 s at 8 channels, and up to 37 min at 4 MHz. A capture stops early when free memory runs low.
 - Other devices on the same USB controller can interrupt a capture when they are plugged in, unplugged, opened or closed frequently; reduce to 8 channels at 200 MHz or 16 channels at 100 MHz.
+- 200 MHz at 16 channels means 400 MB/s. Windows and Linux sustain it; a Mac with Apple Silicon measures about 375 MB/s, so this setting stops after roughly 40 ms. Use 8 channels or 187.5 MHz there.
 - The input level must match the signal actually applied; a wrong setting misplaces the threshold, so genuine highs read as low.
 
 ```
