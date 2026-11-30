@@ -141,12 +141,12 @@ pyocd gdbserver --frequency 8000000 --port 3333
 
 OpenOCD 使用 `interface/cmsis-dap.cfg` 与 `transport select swd`；目标固件正在运行时，需使用 connect-under-reset 才能连接。
 
-**Keil MDK 5.36** 自带的驱动版本过旧，无法识别 CMSIS-DAP v2 调试器，µVision 中因此不显示该设备；ARM 在后续 MDK 版本中修复了此问题。**以下两种方式任选其一：**
+**Keil MDK 5.36** 自带的 CMSIS-DAP 驱动版本过旧，只在探针名包含 `CMSIS-DAP` 时才列出设备。槽 1 固件 1.0.0 上报 `WeAct Studio USB UART DAP`，µVision 中因此不显示该调试器；1.0.1 起统一上报 `WeAct Studio CMSIS-DAP`，升级槽 1 固件即可识别，无需替换任何文件。仍在使用 1.0.0 的板子有两种处理方式，任选其一：
 
 | 修复方式 | 做法 |
 |---|---|
+| 升级槽 1（推荐） | 烧写 `Firmware/SLOT1_CH32H417_USB2UART_DAP_APP_v1.0.1.bin`。`pyocd list` 显示的名称不变。 |
 | 替换 DLL | 先备份 Keil 安装目录下的 `ARM\BIN`，再用 `Firmware/dll_fix_keil.zip` 中的 `CMSIS_DAP.dll`、`CMSIS_AGDI.dll`、`CMSIS_AGDI_V8M.dll` 覆盖同名文件，然后重启 µVision。 |
-| 升级槽 1 | 烧写 `Firmware/SLOT1_CH32H417_USB2UART_DAP_APP_fix_keil5.36.bin`。唯一的可见差异是 USB 产品名改为 `WeAct Studio CMSIS-DAP`，5.36 即可识别；`pyocd list` 与设备管理器中显示的名称也随之改变。 |
 
 随后在工程选项中选择 **CMSIS-DAP Debugger**，Port 选择 **SW**。
 

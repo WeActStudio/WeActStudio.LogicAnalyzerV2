@@ -142,12 +142,12 @@ pyocd gdbserver --frequency 8000000 --port 3333
 
 With OpenOCD, use `interface/cmsis-dap.cfg` and `transport select swd`; when the target firmware is running, connect-under-reset is required.
 
-**Keil MDK 5.36** ships a driver that is too old to recognise CMSIS-DAP v2 debuggers, so µVision lists no debugger; ARM fixed this in a later MDK release. **Either fix below is sufficient on its own:**
+**Keil MDK 5.36** ships a CMSIS-DAP driver that is old enough to list a probe only when the probe name contains `CMSIS-DAP`. Slot 1 firmware 1.0.0 reported `WeAct Studio USB UART DAP`, so µVision listed no debugger; from 1.0.1 the probe reports `WeAct Studio CMSIS-DAP` and updating slot 1 is all that is needed. Boards still running 1.0.0 have two options, either one is sufficient:
 
 | Fix | Procedure |
 |---|---|
+| Update slot 1 (recommended) | Flash `Firmware/SLOT1_CH32H417_USB2UART_DAP_APP_v1.0.1.bin`. The name shown by `pyocd list` does not change. |
 | Replace the DLLs | Back up the Keil installation's `ARM\BIN`, overwrite `CMSIS_DAP.dll`, `CMSIS_AGDI.dll` and `CMSIS_AGDI_V8M.dll` with the copies in `Firmware/dll_fix_keil.zip`, then restart µVision. |
-| Update slot 1 | Flash `Firmware/SLOT1_CH32H417_USB2UART_DAP_APP_fix_keil5.36.bin`. The only visible difference is the USB product string, now `WeAct Studio CMSIS-DAP`, which version 5.36 accepts; `pyocd list` and the device manager report the same name. |
 
 Then select **CMSIS-DAP Debugger** and Port **SW** in the project options.
 
