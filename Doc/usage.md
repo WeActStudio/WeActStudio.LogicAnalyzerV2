@@ -56,9 +56,9 @@ A wrong input level places the threshold incorrectly: set too high, genuine high
 
 - **Sample rate**: 25 steps from 4 MHz to 200 MHz on a USB 3.0 link; the table follows the link and the channel count (4–20 MHz at 16 channels and 4–40 MHz at 8 channels on USB 2.0).
   ![Sample rate](images/en/sample-rate.png)
-- **Capture length**: from 10 ms. The software uses an 18 GB data figure to define the length ceiling (samples = rate × time, 2 bytes per sample at 16 channels): about 45 s at 200 MHz / 16 channels, 90 s at 8 channels (the actual length is limited by free PC memory).
+- **Capture length**: from 10 ms. On a PC the software uses an 18 GB data figure to define the length ceiling (samples = rate × time, 2 bytes per sample at 16 channels): about 45 s at 200 MHz / 16 channels, 90 s at 8 channels (the actual length is limited by free PC memory). On a phone the ceiling is a quarter of the device's memory, so the list ends earlier: about 8 s at 200 MHz / 16 channels on a 16 GB phone (about 4 s while a channel filter is on, which keeps a second copy of the samples).
 
-> 16 channels at 200 MHz produce 400 MB/s. Both Windows and Linux have been measured to capture continuously at that rate. On a Mac with Apple Silicon (M-series chip) this link carries 375 MB/s reliably: 16 channels at 187.5 MHz capture continuously, while 200 MHz stops about 40 ms after the start. On such a Mac, use 8 channels for 200 MHz or lower the rate to 187.5 MHz.
+> 16 channels at 200 MHz produce 400 MB/s. Both Windows and Linux have been measured to capture continuously at that rate. On a Mac with Apple Silicon (M-series chip) connected through an Apple USB3.1 Hub, the USB path delivers about 394 MB/s: the host's asynchronous read ring (32 x 256 KiB in flight) keeps up throughout, but the device produces 400 MB/s, so its 256 KiB FIFO fills after about 36 ms and the firmware stops, leaving a 200 MHz capture with only about 14 MB. 16 channels at 187.5 MHz (375 MB/s) capture continuously, and 175 MHz (350 MB/s) has more headroom. On such a Mac, use 8 channels for 200 MHz or lower the rate to 187.5 MHz.
 
 Rules of thumb:
 
@@ -75,17 +75,57 @@ Press Start on the tool bar, or the space bar, to begin; press again to stop. Wh
 - **Mode → Single**: stops once the configured number of samples has been collected.
 - **Mode → Repeat**: captures continuously until stopped; each round replaces the previous one.
 - **Pre-trigger**: at 50%, half of the window holds samples from before the trigger and the rest samples after it. The device has no hardware trigger unit; the setting divides the capture window, which is what reveals the state preceding an event.
-- **Long captures**: all data stays in memory. The application checks free memory while data arrives and stops the capture below 512 MB with a message, keeping the data already captured. Fewer channels, a lower rate or a shorter duration allow a longer capture.
+- **Long captures**: all data stays in memory. The application checks free memory while data arrives and stops the capture below 512 MB with a message, keeping the data already captured. On a phone, where the system ends a process that takes too much memory, the capture also stops once the application itself holds more than its share (a quarter of the device's memory). Fewer channels, a lower rate or a shorter duration allow a longer capture.
+- **Memory note**: the bottom right corner of the waveform shows what the capture takes: used now, the worst case for the current settings, and the memory that is free. Click the note to open the breakdown. While a capture runs, the breakdown also lists the rate actually delivered next to the rate the settings need, the time per MB the trigger match and the data feed take, and the longest gap between two reads. The note turns red once the estimate goes above 80% of the free memory.
+- **Trigger mask**: with a trigger condition set, the view is covered from the moment the capture waits for its trigger: "Waiting for trigger" until the condition is met, then "Triggered, capturing" with the share of the configured sample count that has arrived. A capture without a trigger condition wears the "Capturing" cover from its first sample on; clicking that cover sends it away while the capture goes on, while "Waiting for trigger" stays until the trigger fires. Both covers can be switched off under Help → Settings → Trace View with "Show the capture and trigger mask".
 
 ## Reading the waveform
 
 | Action | Procedure |
 |---|---|
-| Zoom the time axis | Scroll the mouse wheel over the waveform view, or use Zoom to Fit for the whole capture |
-| Scroll | Drag the waveform, or use the scroll bar |
+| Zoom the time axis | Scroll the mouse wheel over the waveform view, or pinch on a touchpad; use Zoom to Fit for the whole capture |
+| Scroll the channels | Hold Shift and scroll the mouse wheel |
+| Pan | Drag the waveform, or use the scroll bar |
 | Measure | The Measure button opens two cursors; drag them to read the time difference and frequency |
 | Channel actions | Right-click a channel label to rename it, show or hide it, or change its height |
 | Sample markers | The view options can draw sample points, which shows how dense the sampling is |
+
+## Channel filter
+
+The channel filter suppresses glitches shorter than a set number of samples. The width is given in samples, is set per channel, takes 0 to 100, and defaults to 0, meaning no filtering.
+
+Right-click a channel label and use the Filter row of the form. The field on the right shows the time that many samples span at the current rate, so 10 samples at 200 MHz reads as 50 ns.
+
+The rule is that a level is confirmed only once it has held for more than the set number of samples. In practice:
+
+- Pulses no wider than the setting disappear entirely.
+- Wider pulses keep both their width and their position.
+- No edge moves in time.
+
+A width of 0 leaves the data untouched. Changing the width re-filters what has already been captured: the waveform and the decoded output update at once, with no need to capture again. While that runs the view carries the mask "Applying the filter" with the percentage done.
+
+Restrictions and things to be aware of:
+
+- The width cannot be changed while a capture is running; stop it first. The data is still growing, and re-filtering it would compete with the sampling for the same buffer.
+- Saved sessions and exported data hold the original samples by default. The filter changes what is shown, measured and decoded, never what is stored, so changing the width loses nothing. With Keep filtered samples only, described below, what is stored is the filtered samples.
+- Different widths on different channels do not shift those channels relative to each other; only the suppressed pulses go away and the remaining edges stay where they were.
+- The trigger is judged on the filtered signal as well, so a glitch shorter than the setting cannot start a capture. That part is done inside the driver; a capture taken from the command line or by an agent is unaffected, as described under Options of the command line tool.
+- A trigger with more than one stage does not have its condition filtered; the samples are still filtered. A multi-stage trigger rewinds and re-judges, and filtered data cannot be rewound with it, so filtering there would judge the wrong samples.
+- Once a width is set, the waveform keeps a filtered copy of each data segment next to the original, so the memory it needs doubles. Long captures should be shortened accordingly, or channels nobody watches turned off, or Keep filtered samples only used instead.
+
+How the filter is built inside the software, with its speed figures and its limits, is in `doc/filter_logic.md`.
+
+## Keeping only the filtered samples
+
+The "Keep filtered samples only" option, under Help → Settings → General, is off by default. When it is on, a capture runs the samples through the per-channel widths as they arrive and stores the result alone, without a raw copy beside it, so the capture needs one buffer instead of two.
+
+Enabling it has three consequences:
+
+- The width can no longer change the data once the capture has finished. The field stays editable, but a new value applies to the next capture, and the waveform on screen keeps the width it was taken with.
+- An exported session file holds the filtered samples as well, so opening it later cannot restore the raw waveform.
+- The pulses the filter suppressed are no longer present in the samples, so a decoder works on the filtered signal rather than the original one.
+
+The option does not apply to an already saved session file; its samples are shown as they are. Keep it turned off when the raw samples must be kept, or when the width has to be adjusted after a capture.
 
 ## Protocol decoders
 
@@ -141,6 +181,17 @@ Opening a file builds the session from the channels it actually holds: only thos
 - The first session cannot be closed, and opening a file always adds a tab.
 - "Export to a New Session" copies the result into a tab of its own; the capture it came from stays unchanged.
 - Closing the last file tab restores the device session.
+- Clicking the tab of the page in front opens a bubble with its details: the full session name (the tab text is shortened), the port, the board, the serial number and the number of decoders. A click anywhere else closes it. A page created by "Export to a New Session" is renamed by double-clicking its tab.
+
+## On Android
+
+The Android build has the same windows and options as the desktop program. The differences are in
+how the interface is operated:
+
+- A tap is a click. Lists, forms and dialogs scroll by dragging over them; dragging over the waveform pans it, and a pinch zooms the time axis.
+- Holding a finger on a control for about half a second shows its hint, the text a mouse would show as a tool tip.
+- Back closes what is in front, in this order: an open drop-down list or menu, a dialog, then the main window. Closing the window with unsaved data asks for confirmation, as on a desktop.
+- While a capture runs the screen stays on. If the program goes to the background (home button, another application, the power button) the running capture is stopped; the samples received up to then are kept and shown again when the program returns to the foreground.
 
 ## Firmware update
 
@@ -249,8 +300,14 @@ Describe the task and let the agent assemble the command:
 | `--scan` | List devices together with the driver identifier and connection string, e.g. `wch-ch32h417:conn=ch375/4-2`. A WeAct CH32H417 reports `wch-ch32h417` (CH375DLL) or `wch-ch32h417-libusb`, an fx2lafw board reports `fx2lafw` |
 | `-d` | Driver identifier, as returned by `--scan`. With several boards attached, pass the full connection string to pick one |
 | `-c` | Device options, colon separated, e.g. `samplerate=4m:voltage_threshold=1.2-1.2`. `voltage_threshold` is a range and has to be written `low-high`; a single value is rejected |
+| `-c logic_filter` | Channel filter width in samples. One number applies to every channel; a comma separated list sets them one by one, e.g. `0,10,0`. Range 0-100, 0 turns it off. The trigger is judged on the filtered signal |
+| `-c filter_output` | `1` writes filtered samples to the file, the default `0` writes the original ones. With `1` the stored samples have been rewritten and the raw waveform cannot be recovered |
+| `-c buffer_threshold` | Threshold voltage at the buffer board, in volts. Any value from 0.697 to 2.300 is accepted and rounded to the nearest step. Only the V2 (b5) board offers it, and it cannot be combined with `voltage_threshold` in the same capture |
 | `--samples` / `--time` | Capture length in samples / in milliseconds. `--time` takes neither a negative value nor one that overflows the integer range |
 | `--frames` | Number of frames to capture. It has to be used together with `--samples` or `--time`, which say how long a frame is; on its own the first frame never ends |
+| `-t` / `-w` | Trigger condition, e.g. `D0=r`, and wait for it. With `-w` nothing before the trigger is stored, except the pre-trigger window that a software trigger sends ahead of the trigger packet: it belongs to the capture and is written before the samples that follow the trigger |
+| `--continuous` | Capture until interrupted, without `--samples` or `--time`. The device has to offer continuous sampling |
+| `--get` / `--set` | Read the device options named after `--get` and exit / apply the options of `-c` and exit, without capturing |
 | `-o` | Output file. Without `-O` the extension picks the format: `.sr` for a session file (opened directly by the application), `.vcd`, `.csv`, `.bin`, `.txt`, `.hex`, `.json`, `.la8`, `.ols`, `.wav`. An extension none of those match is written as `.sr` |
 | `-O` / `-I` | Output / input format, taking precedence over the extension. Do not pass `-I` for a `.sr` session file: the application loads it directly, while `-I` reads it as a plain input format |
 | `-T` | Transform module, e.g. `invert`. It applies to a capture only and is refused together with `-i` |
@@ -315,7 +372,7 @@ Configuration fields:
 | `U3LOGICANALYZER_WORKING_DIR` | Directory captures are written to when no output file is given; inherited from the client when omitted. It has to exist and be writable by the current user; do not point it at the installation directory, which is read-only for regular users under `Program Files` and `/opt`. Environment variables are not expanded inside the JSON, so give an absolute path |
 | `U3LOGICANALYZER_CLI_PATH` | Location of the command line tool, by default its own directory; set it only to point elsewhere |
 
-The interface and the tool list are documented in [doc/mcp-server.md](https://github.com/WeActStudio/WeActStudio.U3LogicAnalyzer/blob/WeActStudio/doc/mcp-server.md) in the software repository.
+The interface and the tool list are documented in `doc/mcp-server.md` in the repository.
 
 Once the configuration is active, verify it in this order:
 
@@ -326,7 +383,7 @@ Once the configuration is active, verify it in this order:
 The MCP server covers device scanning, driver and decoder queries, capture, decoding, file
 format queries and firmware checks. `capture_and_decode` merges capture and decode into one
 call; `set_device_options` sends options without capturing, to confirm the device accepts them.
-The full tool list is in [doc/mcp-server.md](https://github.com/WeActStudio/WeActStudio.U3LogicAnalyzer/blob/WeActStudio/doc/mcp-server.md).
+The full tool list is in `doc/mcp-server.md`.
 
 ## Troubleshooting
 
@@ -339,8 +396,23 @@ The full tool list is in [doc/mcp-server.md](https://github.com/WeActStudio/WeAc
 **The capture stops at once with 0 samples**
 
 - The sample rate exceeds what the link supports, or the sample count is too large. Lower the rate or shorten the duration and try again.
-- On a Mac with Apple Silicon (M-series chip), 16 channels at 200 MHz need 400 MB/s, which is above the ceiling of that platform, and the capture fails the same way. Use 8 channels, or lower the rate to 187.5 MHz.
+- On a Mac with Apple Silicon (M-series chip), 16 channels at 200 MHz need 400 MB/s, which is above what that platform's USB path delivers (about 394 MB/s measured; 187.5 MHz works with the same settings), and the capture fails the same way. Use 8 channels, or lower the rate to 187.5 MHz.
 - The device may still be held by a previous program: unplug and reconnect it.
+
+**A capture fails and the message carries an error code**
+
+- Under the error code the message lists the lines the driver logged on the way to the failure, for example `fx2lafw: Unable to send start command: LIBUSB_ERROR_TIMEOUT.`. They name the step that refused and, where the link reported one, the USB error behind it. The same lines stay on the logging page under Help → Settings → Logging.
+- A bare `generic/unspecified error` means the driver wrote no line of its own: start the capture again, and if it repeats unplug the device and connect it again.
+
+**A notice about instruction sets appears at start-up**
+
+- The message names instruction sets that the software uses for its fast paths and that this computer does not report. The x86-64 build uses SSE2 and AVX2, the arm64 build uses NEON. The missing ones fall back to the slower generic code: the results are the same, but 16 channels at 200 MHz may not be sustained.
+- Tick "Do not show this again" to stop the notice. Help → About shows the sets the build uses and the ones the CPU reports; Help → Version Info lists the same pair as separate rows.
+
+**The capture ends early: "Device stopped sending data"**
+
+- The device stopped uploading before the configured sample count was reached. The message names the configured sample rate and, as "Measured delivery", the rate at which data actually arrived (that line is missing when no data arrived at all). If that is clearly below what the settings need, the USB link cannot carry them: lower the sample rate, use fewer channels or another USB port.
+- The data captured up to that point stays in the page, but it may be incomplete or wrong. Capture again after changing the setting.
 
 **The MCP server does not show up in the client**
 
