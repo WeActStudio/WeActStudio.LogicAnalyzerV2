@@ -7,15 +7,21 @@
 | 文件 | 槽位 | 烧录地址 | 版本 | 说明 |
 |---|---|---|---|---|
 | `SLOT0_CH32H417_Logic_Analyzer_APP_v0.2.bin` | 0 | `0x08006000` | v0.2 | 逻辑分析仪 |
-| `SLOT1_CH32H417_USB2UART_DAP_APP_v1.0.1.bin` | 1 | `0x08052000` | v1.0.1 | USB 转串口 + DAP |
+| `SLOT1_CH32H417_USB2UART_DAP_APP_v1.0.2.bin` | 1 | `0x08052000` | v1.0.2 | USB 转串口 + DAP |
 | `SLOT2_CH32H417_Example_APP.bin` | 2 | `0x0809E000` | — | 教学示例，单路 CDC 打印工程信息 |
 | `dll_fix_keil.zip` | — | — | — | Keil MDK 5.36 用的 CMSIS-DAP 驱动 dll，覆盖到 Keil 安装目录的 `ARM\BIN` |
 
-早期镜像存放在 `legacy version/`：逻辑分析仪 v0.1，以及USB 转串口 + DAP的 v1.0.0 与 v1.0.0 `fix_keil5.36` 变体，仅供回退使用。
+早期镜像存放在 `legacy version/`：逻辑分析仪 v0.1，以及 USB 转串口 + DAP 的 v1.0.0、v1.0.0 `fix_keil5.36` 变体与 v1.0.1，仅供回退使用。
 
 ## USB 转串口 + DAP 版本
 
-版本号由 `DAP_Info`（`0x09`）应答给出，2034 报告读取同一值，当前版本 1.0.1。本资料包提供 1.0.1 镜像，1.0.0 保留在 `legacy version/` 供回退。
+版本号由 `DAP_Info`（`0x09`）应答给出，2034 报告读取同一值，当前版本 1.0.2。本资料包提供 1.0.2 镜像，1.0.1 与 1.0.0 保留在 `legacy version/` 供回退。
+
+1.0.2 相对 1.0.1 的变化：
+
+- `DAP_SWJ_Pins`：nRESET 上升沿时通过 SWD 写 `AIRCR = VECTKEY | SYSRESETREQ` 模拟一次复位，只接 SWCLK/SWDIO 时 Keil 的 Reset and Run 也能用。默认开启；命令 2038 打开、2039 关闭，状态保存在配置区 `EE_KEY_DAP_RST_EMU`，掉电保持。接了真实 nRESET 线时建议关闭，避免硬件脉冲后再来一次软件复位。
+- 命令 2010～2033、2035、2036/2037、2038/2039 在发起命令的同一端口回一行 `[HOST]` 状态；2034 报告同时给出复位模拟的开关状态。
+- `DAP_Info` 能力项（`0x01`）在没有第二字节特性时按 DAPLink 的做法只返回 1 字节；`DAP_SWJ_Clock` 保留请求的标称时钟；`SWJ_Sequence` 内部不再因预算到期而中断，避免目标的 SWD 状态机停在复位序列中间。
 
 1.0.1 相对 1.0.0 的变化：
 
@@ -50,7 +56,7 @@ MDK 5.36 自带的 CMSIS-DAP 驱动版本较旧，只在探针名包含 `CMSIS-D
 
 | 方式 | 做法 |
 |---|---|
-| 升级槽 1 固件 | 烧写本目录的 `SLOT1_CH32H417_USB2UART_DAP_APP_v1.0.1.bin`。 |
+| 升级槽 1 固件 | 烧写本目录的 `SLOT1_CH32H417_USB2UART_DAP_APP_v1.0.2.bin`。 |
 | 替换 DLL | 备份 Keil 安装目录下的 `ARM\BIN`，用 `dll_fix_keil.zip` 中的 `CMSIS_DAP.dll`、`CMSIS_AGDI.dll`、`CMSIS_AGDI_V8M.dll` 覆盖同名文件，然后重启 µVision。这三个 dll 是 Keil 全局的，替换后所有调试器都走新驱动，出现异常时换回备份。 |
 
 随后在工程选项的 Debug 页选择 **CMSIS-DAP Debugger**，Port 选择 **SW**（本调试器不支持 JTAG 与 SWO）。

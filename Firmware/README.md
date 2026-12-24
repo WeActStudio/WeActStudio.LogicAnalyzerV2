@@ -7,15 +7,21 @@ The three APPs coexist in flash. Hold KEY for about two seconds and release to s
 | File | Slot | Load address | Version | Description |
 |---|---|---|---|---|
 | `SLOT0_CH32H417_Logic_Analyzer_APP_v0.2.bin` | 0 | `0x08006000` | v0.2 | Logic analyser |
-| `SLOT1_CH32H417_USB2UART_DAP_APP_v1.0.1.bin` | 1 | `0x08052000` | v1.0.1 | USB-serial + DAP |
+| `SLOT1_CH32H417_USB2UART_DAP_APP_v1.0.2.bin` | 1 | `0x08052000` | v1.0.2 | USB-serial + DAP |
 | `SLOT2_CH32H417_Example_APP.bin` | 2 | `0x0809E000` | — | Teaching example, single CDC channel printing board information |
 | `dll_fix_keil.zip` | — | — | — | CMSIS-DAP driver DLLs for Keil MDK 5.36; copy into the Keil installation's `ARM\BIN` |
 
-Earlier images are kept in `legacy version/`: logic analyser v0.1, plus the USB-serial + DAP v1.0.0 build and its `fix_keil5.36` variant, for rollback only.
+Earlier images are kept in `legacy version/`: logic analyser v0.1, plus the USB-serial + DAP 1.0.0 build, its `fix_keil5.36` variant and 1.0.1, for rollback only.
 
 ## USB-serial + DAP versions
 
-The version is reported by `DAP_Info` (`0x09`) and by the 2034 report, both from the same source; the current version is 1.0.1. This package ships the 1.0.1 image, and 1.0.0 is kept in `legacy version/` for rollback.
+The version is reported by `DAP_Info` (`0x09`) and by the 2034 report, both from the same source; the current version is 1.0.2. This package ships the 1.0.2 image; 1.0.1 and 1.0.0 are kept in `legacy version/` for rollback.
+
+1.0.2 changes over 1.0.1:
+
+- `DAP_SWJ_Pins`: on the rising edge of nRESET the firmware writes `AIRCR = VECTKEY | SYSRESETREQ` over SWD, so Keil's Reset and Run works with only SWCLK/SWDIO wired. On by default; command 2038 turns it on and 2039 off, and the choice is kept in the configuration area (`EE_KEY_DAP_RST_EMU`). Turn it off when the nRESET line is fitted, to avoid a second reset after the hardware pulse.
+- Commands 2010-2033, 2035, 2036/2037 and 2038/2039 answer with a `[HOST]` status line on the port that sent the command; the 2034 report also shows the reset-emulation state.
+- `DAP_Info` capabilities (`0x01`) returns one byte when no second-byte feature is present, as upstream DAPLink does; `DAP_SWJ_Clock` keeps the requested nominal clock; the budget check inside `SWJ_Sequence` is gone, since stopping half way leaves the target's SWD state machine in the middle of a line reset.
 
 1.0.1 changes over 1.0.0:
 
@@ -50,7 +56,7 @@ Boards still running 1.0.0 have two options, either one is sufficient:
 
 | Option | Procedure |
 |---|---|
-| Update slot 1 | Flash `SLOT1_CH32H417_USB2UART_DAP_APP_v1.0.1.bin` from this directory. |
+| Update slot 1 | Flash `SLOT1_CH32H417_USB2UART_DAP_APP_v1.0.2.bin` from this directory. |
 | Replace the DLLs | Back up the Keil installation's `ARM\BIN`, overwrite `CMSIS_DAP.dll`, `CMSIS_AGDI.dll` and `CMSIS_AGDI_V8M.dll` with the copies in `dll_fix_keil.zip`, then restart µVision. The DLLs are global to Keil, so every debugger uses the new driver afterwards; restore the backup if anything else misbehaves. |
 
 Then select **CMSIS-DAP Debugger** on the Debug page of the project options and set Port to **SW**; neither JTAG nor SWO is supported.

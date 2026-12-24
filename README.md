@@ -146,7 +146,7 @@ With OpenOCD, use `interface/cmsis-dap.cfg` and `transport select swd`; when the
 
 | Fix | Procedure |
 |---|---|
-| Update slot 1 (recommended) | Flash `Firmware/SLOT1_CH32H417_USB2UART_DAP_APP_v1.0.1.bin`. The name shown by `pyocd list` does not change. |
+| Update slot 1 (recommended) | Flash `Firmware/SLOT1_CH32H417_USB2UART_DAP_APP_v1.0.2.bin`. The name shown by `pyocd list` does not change. |
 | Replace the DLLs | Back up the Keil installation's `ARM\BIN`, overwrite `CMSIS_DAP.dll`, `CMSIS_AGDI.dll` and `CMSIS_AGDI_V8M.dll` with the copies in `Firmware/dll_fix_keil.zip`, then restart µVision. |
 
 Then select **CMSIS-DAP Debugger** and Port **SW** in the project options.

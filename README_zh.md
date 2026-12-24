@@ -145,7 +145,7 @@ OpenOCD 使用 `interface/cmsis-dap.cfg` 与 `transport select swd`；目标固�
 
 | 修复方式 | 做法 |
 |---|---|
-| 升级槽 1（推荐） | 烧写 `Firmware/SLOT1_CH32H417_USB2UART_DAP_APP_v1.0.1.bin`。`pyocd list` 显示的名称不变。 |
+| 升级槽 1（推荐） | 烧写 `Firmware/SLOT1_CH32H417_USB2UART_DAP_APP_v1.0.2.bin`。`pyocd list` 显示的名称不变。 |
 | 替换 DLL | 先备份 Keil 安装目录下的 `ARM\BIN`，再用 `Firmware/dll_fix_keil.zip` 中的 `CMSIS_DAP.dll`、`CMSIS_AGDI.dll`、`CMSIS_AGDI_V8M.dll` 覆盖同名文件，然后重启 µVision。 |
 
 随后在工程选项中选择 **CMSIS-DAP Debugger**，Port 选择 **SW**。
