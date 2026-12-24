@@ -130,8 +130,12 @@ COM port numbers are not stable. Identify a port by its MI_xx interface number i
 | `2010`–`2033` | Set the IO level continuously from 1.0 to 3.3 V in 0.1 V steps, not saved |
 | `2034` | Status report: version, three ports and baud rates, traffic, level, active slot |
 | `2035` | Save the current level as the power-on default |
+| `2036` / `2037` | Debug log on / off (always leaves CH2; not saved, off after a reset) |
+| `2038` / `2039` | DAP nRESET pulse emulated as a software reset: on / off (on by default, saved) |
 | `2048` | Enter IAP upgrade mode |
 | `2049`–`2051` | Switch to slot 0 / 1 / 2 |
+
+With `2038` (the default), when the debug host releases nRESET (Keil's Reset and Run) the firmware writes `AIRCR = VECTKEY | SYSRESETREQ` over SWD to reset the target, so the two-wire hookup (SWCLK/SWDIO) still resets and runs. Turn it off with `2039` when the nRESET line is wired, to avoid a second reset after the hardware pulse. The debug log opened by `2036` / `2037` always leaves CH2; commands `2010`–`2033`, `2035` and `2036`–`2039` answer with a `[HOST]` status line on the port that sent them.
 
 **DAP**: CMSIS-DAP v2 debugger, driver-free over WinUSB, SWD on three pins (D6 CLK / D8 DIO / D7 nRESET). Neither JTAG nor SWO is supported.
 
